@@ -6,8 +6,27 @@ Nwpconf è nato come sistema per la gestione di configurazioni di procedure oper
 
 Le principali funzionalità di nwpconf, racchiuse in funzioni di shell raggruppate in moduli omogenei, sono le seguenti:
 
- * Gestione gerarchica di file di configurazione e altri file/template specifici per ciascuna procedura ed eventualmente anche specifici [per membro](https://github.com/ARPA-SIMC/nwprun/tree/master/conf/prod/cosmo_2I/fcens):
+ * Gestione gerarchica di file di configurazione e altri file/template specifici [per ciascuna procedura](https://github.com/ARPA-SIMC/nwprun/tree/master/conf/prod/cosmo_2I/fcens) ed eventualmente anche specifici [per membro](https://github.com/ARPA-SIMC/nwprun/tree/master/conf/prod/cosmo_2I/fcens):
 
+ * Gestione di date e ore UTC, **gestione di reference time e forecast time per accesso a boundary condition asincrone con sfasamento arbitrario**.
+
+ * Gestione di cicli di attesa relativi e assoluti
+
+ * Gestione di archiviazione ed estrazione dati in input/output a simulazioni (arkimet, mars)
+
+ * Postprocessing specifici
+
+ * Implementazione specifica per determinati modelli (es. cosmo, moloch, icon) di funzioni generiche, in modo da rendere universali alcune delle funzioni di altri moduli
+
+ * Funzioni per siti specifici (HPC Cineca o Arpae, cloud Cineca)
+
+## nwprun
+
+Nwprun contiene l'implementazione concreta di varie catene o procedure operative basate su nwpconf, (e ecflow e slurm (inizialmente pbs)) compresa la relativa configurazione.
+
+### nwprun/conf
+
+Contiene la configurazione di tutte le catene operative gestite, ad es.:
 ```
 .
 |-- conf.sh
@@ -80,32 +99,9 @@ Le principali funzionalità di nwpconf, racchiuse in funzioni di shell raggruppa
             `-- conf.sh
 ```
 
- * Gestione di date e ore UTC, **gestione di reference time e forecast time per accesso a boundary condition asincrone con sfasamento arbitrario**.
-
- * Gestione di cicli di attesa relativi e assoluti
-
- * Gestione di archiviazione ed estrazione dati in input/output a simulazioni (arkimet, mars)
-
- * Postprocessing specifici
-
- * Implementazione specifica per determinati modelli (es. cosmo, moloch, icon) di funzioni generiche, in modo da rendere universali alcune delle funzioni di altri moduli
-
- * Funzioni per siti specifici (HPC Cineca o Arpae, cloud Cineca)
-
-## nwprun
-
-Nwprun contiene l'implementazione concreta di varie catene o procedure operative basate su nwpconf, (e ecflow e slurm (inizialmente pbs)) compresa la relativa configurazione.
-
-### nwprun/conf
-
-Contiene la configurazione di tutte le catene operative gestite (v. es. sopra).
-
 ### nwprun/ecflow
 
-La cartella `nwprun/ecflow` contiene un modulo python [`nwprun`](https://github.com/ARPA-SIMC/nwprun/blob/master/ecflow/nwprun.py) con le
-funzioni generiche necessarie a generare gli elementi costituivi delle
-suite modellistiche nelle loro possibili varianti, oltre a suite di
-diagnostica e verifica.
+La cartella `nwprun/ecflow` contiene un modulo python [`nwprun`](https://github.com/ARPA-SIMC/nwprun/blob/master/ecflow/nwprun.py) con le funzioni generiche necessarie a generare gli elementi costituivi delle suite modellistiche nelle loro possibili varianti, oltre a suite di diagnostica e verifica.
 
 I job sono in [`nwprun/ecflow/job`](https://github.com/ARPA-SIMC/nwprun/tree/master/ecflow/job), mentre
 [`nwprun/ecflow/include_slurm`](https://github.com/ARPA-SIMC/nwprun/tree/master/ecflow/include_slurm) contiene i file da includere dipendenti
@@ -204,21 +200,47 @@ all'uso dei file diretti e quindi facilita ad es. l'uso del sistema per fare esp
 costo di un maggiore overhead di archiviazione e delle prestazioni
 instabili di arkimet su fs tipo lustre.
 
+
+### nwprun/ecflow/script_python3
+
+Contiene gli script per generare la diagnostica quotidiana dell'assimilazione con kenda (statistiche sul numero di osservazioni utilizzate per ogni tipologia ad ogni run orario di kenda), per lo più opera di Thomas.
+
+### nwprun/postproc_eps
+
+Questa cartella contiene una serie di script python per lo più opera di Virgina, che generano i prodotti grafici della previsione di ensemble (plot schematici di vari tipo, per lo più aggregati su aree di allertamento, oltre ad alcune mappe geografiche di ensemble).
+
+Questi grafici al momento sono visibili solo sul sito Infomet di Arpae.
+
 ### nwprun/cron
 
-Questa cartella contiene una serie di script per lo più dedicate all'accesso dati e all'importazione in archivio e alla disseminazione dei dati così ottenuti, così come dei dati prodotti dalle suite modellistiche interne.
+Questa cartella contiene una serie di script per lo più dedicati all'accesso dati e all'importazione in archivio e alla disseminazione dei dati così ottenuti, così come dei dati prodotti dalle suite modellistiche interne.
 
 Gli script sono lanciati via cron, e usano ecflow solo per un monitoraggio passivo, ma potrebbero essere gestiti completamente con ecflow.
 
 #### Accesso ai dati
 
-Gli script per l'accesso ai dati (via rete o locali) si basano su uno script comune [get_common_ng.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/get_common_ng.sh) che definisce il workflow principale comune a tutti (configurazione, logging, avanzamento al run successivo, gestione degli errori) e si limitano a definire una serie di callback per descrivere le specificità di una concreta procedura.
+Gli script per l'accesso ai dati (via rete o locali) si basano su uno script comune [get_common_ng.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/get_common_ng.sh) che definisce il workflow principale comune a tutti (configurazione, logging, avanzamento al run successivo, gestione degli errori) e si limitano a definire una serie di callback (funzioni di shell) per descrivere le specificità di una concreta procedura.
 
 Le procedure di accesso dati, al termine di ogni ciclo di download, popolano una cartella con i dati ottenuti secondo lo schema "configured importer". Lo stesso fanno anche i task di postprocessing delle corse modellistiche.
 
 #### Importazione in archivio e disseminazione
 
-Lo script [threaded_multi_importer.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/threaded_multi_importer.sh), con diverse configurazioni, 
+Lo script [threaded_multi_importer.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/threaded_multi_importer.sh), con diverse configurazioni, permette di importare in arkimet, disseminare via filesystem o sincronizzare via rsync su un server remoto i dati prodotti dagli script di importazione dati o dalle suite modellistiche, pescandoli da cartelle che seguono lo schema "configured importer".
+
+#### Cartella che segue lo schema "configured importer"
+
+```
+start.sh_______________________
+         |reftime=202511060000|
+         |format=grib         |
+         |signal=icon_eu_dwd  |
+         |____________________|
+file1.grib
+file2.grib
+...
+filen.grib
+end.sh
+```
 
 ## Per riassumere
 
@@ -232,6 +254,4 @@ posso usarla in varie modalità operative e di test e con vari tipi di IC/BC.
  * Un ambiente test (desiderabile un ambiente non completamente slegato dall'ambiente operativo, ad es. se voglio solo testare il postprocessing EPS vorrei evitare di girare tutti i membri dell'ensemble)
 
  * Monitoraggio e diagnostica dell'andamento operativo
-
-
 
