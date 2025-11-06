@@ -148,6 +148,15 @@ semplicemente `ecflow_client --event=checked`, mentre `can_run` esegue
 
 ### Gestione dinamica del numero dei membri
 
+Ogni suite è nativamente di ensemble
+```
+            if eps_memb == -1:
+                fname = "control" # control
+            elif eps_memb == 0:
+                fname = "deterministic" # deterministic
+            else:
+                fname = "eps_member_"+str(eps_memb)
+```
 Per evitare di ricaricare la suite al variare del numero di membri
 dell'ensemble, in fase di definizione della suite viene definito un
 numero massimo di membri, poi il numero effettivo è determinato da una
@@ -202,13 +211,13 @@ instabili di arkimet su fs tipo lustre.
 Suite modulare ma con un'unica struttura, posso accendere o spegnere i
 pezzi rilevanti per ottenere una suite tipo kenda, forecast, ensemble
 forecast con frequenza di attivazione arbitraria (nwprun/ecflow) e
-posso usarla in varie modalità operative e di test.  
+posso usarla in varie modalità operative e di test e con vari tipi di IC/BC.
 
-```
-            if eps_memb == -1:
-                fname = "control" # control
-            elif eps_memb == 0:
-                fname = "deterministic" # deterministic
-            else:
-                fname = "eps_member_"+str(eps_memb)
-```
+## Grosse mancanze
+
+ * Un ambiente test (desiderabile un ambiente non completamente slegato dall'ambiente operativo, ad es. se voglio solo testare il postprocessing EPS vorrei evitare di girare tutti i membri dell'ensemble)
+
+ * Monitoraggio e diagnostica dell'andamento operativo
+
+
+
