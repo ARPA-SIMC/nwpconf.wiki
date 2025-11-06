@@ -1,12 +1,12 @@
 # nwpconf e nwprun
 
-**Nwpconf** è nato come sistema per la gestione di configurazioni di procedure operative per modelli meteo e poi si è espanso per gestire buona parte delle macro-funzioni richieste in queste catene operative (tempi e tempificazione, archiviazione, calcolo parallelo, etc.).
+## nwpconf
 
-**Nwprun** contiene l'implementazione concreta di varie catene o procedure operative basate su nwpconf, (e ecflow e slurm (inizialmente pbs)).
+Nwpconf è nato come sistema per la gestione di configurazioni di procedure operative per modelli meteo e poi si è espanso per gestire buona parte delle macro-funzioni richieste in queste catene operative (tempi e tempificazione, archiviazione, calcolo parallelo, etc.).
 
-Le principali funzionalità di nwpconf, racchiuse in funzioni di shell ragruppate in moduli omogenei, sono le seguenti:
+Le principali funzionalità di nwpconf, racchiuse in funzioni di shell raggruppate in moduli omogenei, sono le seguenti:
 
- * Gestione gerarchica di file di configurazione e altri file/template specifici per ciascuna procedura:
+ * Gestione gerarchica di file di configurazione e altri file/template specifici per ciascuna procedura ed eventualmente anche specifici [per membro](https://github.com/ARPA-SIMC/nwprun/tree/master/conf/prod/cosmo_2I/fcens):
 
 ```
 .
@@ -15,18 +15,10 @@ Le principali funzionalità di nwpconf, racchiuse in funzioni di shell ragruppat
 |-- cross.prj
 |-- cross.shp
 |-- cross.shx
-|-- yvarlist_bc
-|-- yvarlist_clim
-|-- yvarlist_conv
-|-- yvarlist_diagn
-|-- yvarlist_ic
-|-- yvarlist_surf
 `-- prod
     |-- gts_bufr_get
     |   |-- conf.sh
     |   `-- gts_bufr_get.state
-    |-- hres_am_foricon_get
-    |   `-- conf.sh
     `-- icon_2I
         |-- ana_inc_0.det
         |-- ana_inc_0.ens
@@ -96,30 +88,38 @@ Le principali funzionalità di nwpconf, racchiuse in funzioni di shell ragruppat
 
  * Postprocessing specifici
 
- * Astrazione di alcune funzioni specifiche a determinati modelli (es. cosmo, moloch, icon) per rendere generiche alcune delle funzioni di altri moduli
+ * Implementazione specifica per determinati modelli (es. cosmo, moloch, icon) di funzioni generiche, in modo da rendere universali alcune delle funzioni di altri moduli
 
  * Funzioni per siti specifici (HPC Cineca o Arpae, cloud Cineca)
 
-## Ecflow
+## nwprun
 
-La cartella `nwprun/ecflow` contiene un modulo python `nwprun` con le
+Nwprun contiene l'implementazione concreta di varie catene o procedure operative basate su nwpconf, (e ecflow e slurm (inizialmente pbs)) compresa la relativa configurazione.
+
+### nwprun/conf
+
+Contiene la configurazione di tutte le catene operative gestite (v. es. sopra).
+
+### nwprun/ecflow
+
+La cartella `nwprun/ecflow` contiene un modulo python [`nwprun`](https://github.com/ARPA-SIMC/nwprun/blob/master/ecflow/nwprun.py) con le
 funzioni generiche necessarie a generare gli elementi costituivi delle
 suite modellistiche nelle loro possibili varianti, oltre a suite di
 diagnostica e verifica.
 
-I job sono in `nwprun/ecflow/job`, mentre
-`nwprun/ecflow/include_slurm` contiene i file da includere dipendenti
+I job sono in [`nwprun/ecflow/job`](https://github.com/ARPA-SIMC/nwprun/tree/master/ecflow/job), mentre
+[`nwprun/ecflow/include_slurm`](https://github.com/ARPA-SIMC/nwprun/tree/master/ecflow/include_slurm) contiene i file da includere dipendenti
 dallo scheduler e più in profondità dipendenti dal sistema HPC.
 
 Punti salienti o originali della definizione delle suite:
 
-### 3 modalità di avvio delle corse, configurabili in fase di generazione delle suite
+#### 3 modalità di avvio delle corse, configurabili in fase di generazione delle suite
 
- * continua, esegue in successione tutte le corse nell'intervallo di tempo specificato senza attesa (applicazioni di rianalisi/reforecast)
+ 1. continua, esegue in successione tutte le corse nell'intervallo di tempo specificato senza attesa (applicazioni di rianalisi/reforecast)
 
- * intermittente, si ferma dopo ogni corse e l'utente può decidere se proseguire settando manualmente a "complete" un task oppure passare ad una data/ora diversa (modalità "case study")
+ 2. intermittente, si ferma dopo ogni corse e l'utente può decidere se proseguire settando manualmente a "complete" un task oppure passare ad una data/ora diversa (modalità "case study")
 
- * in tempo reale, ogni corsa parte autonomamente trascorso un determinato tempo (fissato nella configurazione della suite) dopo il tempo nominale della suite stessa
+ 3. in tempo reale, ogni corsa parte autonomamente trascorso un determinato tempo (fissato nella configurazione della suite) dopo il tempo nominale della suite stessa
 
 ```
     family hour_00
@@ -142,11 +142,9 @@ Punti salienti o originali della definizione delle suite:
 	...
 ```
 
-`check_run`, quando decide che la famiglia può partire, esegue
-semplicemente `ecflow_client --event=checked`, mentre `can_run` esegue
-`ecflow_client --event=ready`
+`check_run`, quando decide che la famiglia può partire, esegue semplicemente `ecflow_client --event=checked`, mentre `can_run` esegue `ecflow_client --event=ready`.
 
-### Gestione dinamica del numero dei membri
+#### Gestione dinamica del numero dei membri
 
 Ogni suite è nativamente di ensemble
 ```
@@ -165,7 +163,7 @@ variabile di configurazione modificabile in maniera dinamica (v. task
 accompagnare ad un'opportuna inizializzazione dei nuovi membri, specie
 nella suite di assimilazione.
 
-### Gestione degli errori "PST" (Polvere Sotto il Tappeto)
+#### Gestione degli errori "PST" (Polvere Sotto il Tappeto)
 
 Ogni singolo membro ha un task `wipe_member` che ripulisce i "cocci"
 del run fallito per un singolo membro e lo fa apparire completo
@@ -193,7 +191,7 @@ Questo comportamento è disabilitabile dinamicamente impostando nella
 configurazione della suite `STOP_ON_FAIL=Y`, in tal caso gli errori
 sono fatali e la suite si blocca.
 
-### Input gestito tramite arkimet
+#### Input gestito tramite arkimet
 
 L'input alle suite è fornito in termini di archivio arkimet, sia per i
 dati osservati (bufr per le osservazioni in situ e in futuro anche
@@ -205,6 +203,22 @@ Questo permette un maggiore livello di astrazione rispetto
 all'uso dei file diretti e quindi facilita ad es. l'uso del sistema per fare esperimenti, al
 costo di un maggiore overhead di archiviazione e delle prestazioni
 instabili di arkimet su fs tipo lustre.
+
+### nwprun/cron
+
+Questa cartella contiene una serie di script per lo più dedicate all'accesso dati e all'importazione in archivio e alla disseminazione dei dati così ottenuti, così come dei dati prodotti dalle suite modellistiche interne.
+
+Gli script sono lanciati via cron, e usano ecflow solo per un monitoraggio passivo, ma potrebbero essere gestiti completamente con ecflow.
+
+#### Accesso ai dati
+
+Gli script per l'accesso ai dati (via rete o locali) si basano su uno script comune [get_common_ng.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/get_common_ng.sh) che definisce il workflow principale comune a tutti (configurazione, logging, avanzamento al run successivo, gestione degli errori) e si limitano a definire una serie di callback per descrivere le specificità di una concreta procedura.
+
+Le procedure di accesso dati, al termine di ogni ciclo di download, popolano una cartella con i dati ottenuti secondo lo schema "configured importer". Lo stesso fanno anche i task di postprocessing delle corse modellistiche.
+
+#### Importazione in archivio e disseminazione
+
+Lo script [threaded_multi_importer.sh](https://github.com/ARPA-SIMC/nwprun/blob/master/cron/threaded_multi_importer.sh), con diverse configurazioni, 
 
 ## Per riassumere
 
